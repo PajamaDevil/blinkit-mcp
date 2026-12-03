@@ -7,7 +7,7 @@ exec 3>&1          # save original stdout (MCP protocol channel) to fd3
 exec 1>&2          # redirect ALL stdout to stderr for setup phase
 
 # Add common install locations for uv to PATH
-export PATH=$HOME/.local/bin:$HOME/.cargo/bin:$PATH
+export PATH=$HOME/.local/bin:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$HOME/.homebrew/bin:$PATH
 
 # Ensure we are in the script's directory
 cd "$(dirname "$0")"
