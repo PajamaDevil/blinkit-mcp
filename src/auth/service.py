@@ -19,8 +19,10 @@ class BlinkitAuth:
 
     async def start_browser(self):
         """Starts the Playwright browser (Firefox)."""
+        print(f"Launching Firefox (headless={self.headless})...")
         self.playwright = await async_playwright().start()
         self.browser = await self.playwright.firefox.launch(headless=self.headless)
+        print("Firefox launched. Loading blinkit.com...")
 
         # Default fallback (Noida Sector 62)
         geolocation = {"latitude": 28.6279, "longitude": 77.3649}
