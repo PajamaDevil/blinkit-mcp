@@ -157,7 +157,7 @@ If you prefer to run from source:
 | `get_addresses` | Get list of saved addresses |
 | `select_address` | Select a delivery address |
 | `proceed_to_pay` | Proceed to payment page |
-| `select_payment_method` | Choose Cash on Delivery, or generate a UPI QR code |
+| `select_payment_method` | Generate a UPI QR code (Cash on Delivery only if `BLINKIT_ALLOW_COD=true`) |
 | `pay_now` | Place the order, only after you approve it in a dialog |
 | `logout` | Delete the saved session from this computer |
 | `get_order_history` | Fetch recent orders (date, total, status, and items) in an LLM-friendly format |

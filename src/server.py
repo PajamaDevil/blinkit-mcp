@@ -280,7 +280,7 @@ async def proceed_to_pay() -> str:
 
 @mcp.tool()
 async def select_payment_method():
-    """Select a payment method. Automatically chooses Cash on Delivery if available. If not, it opens UPI and generates a QR code to be scanned by the customer."""
+    """Select the payment method: opens UPI and generates a QR code for the user to scan. Cash on Delivery is never chosen unless the user has set BLINKIT_ALLOW_COD=true."""
     await ctx.ensure_started()
     f = io.StringIO()
     with redirect_stdout(f):

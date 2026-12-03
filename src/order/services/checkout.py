@@ -1,3 +1,4 @@
+import os
 from .base import BaseService
 
 
@@ -42,8 +43,10 @@ class CheckoutService(BaseService):
             print(f"Error placing order: {e}")
 
     async def select_payment_method(self):
-        """Checks for Cash availability, selects it if available, else falls back to UPI QR."""
-        print("Selecting payment method (Cash or UPI QR)...")
+        """Selects UPI and generates a QR code. Cash on Delivery is never
+        chosen unless BLINKIT_ALLOW_COD=true is set in the environment."""
+        allow_cod = os.environ.get("BLINKIT_ALLOW_COD", "").lower() == "true"
+        print("Selecting payment method (UPI QR" + (" or Cash" if allow_cod else " only") + ")...")
         try:
             iframe_element = await self.page.wait_for_selector(
                 "#payment_widget", timeout=30000
@@ -58,9 +61,9 @@ class CheckoutService(BaseService):
 
             await frame.wait_for_load_state("networkidle")
 
-            # Check Cash
+            # Check Cash (only when explicitly allowed)
             cash_panel = frame.locator("div[title='Cash']")
-            if await cash_panel.count() > 0:
+            if allow_cod and await cash_panel.count() > 0:
                 # Check if it has a disabled attribute on the panel itself
                 is_disabled_attr = (
                     await cash_panel.first.get_attribute("disabled") is not None
@@ -84,7 +87,7 @@ class CheckoutService(BaseService):
                 else:
                     print("Cash is unavailable or disabled.")
             else:
-                print("Cash option not found.")
+                print("Cash on Delivery skipped (QR only)." if not allow_cod else "Cash option not found.")
 
             # If Cash is disabled or doesn't exist, try UPI -> Generate QR
             print("Selecting UPI and generating QR code...")

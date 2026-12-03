@@ -89,7 +89,7 @@
         },
         {
             "name": "select_payment_method",
-            "description": "Choose Cash on Delivery or generate a UPI QR code"
+            "description": "Generate a UPI QR code (Cash on Delivery only if BLINKIT_ALLOW_COD=true)"
         },
         {
             "name": "pay_now",

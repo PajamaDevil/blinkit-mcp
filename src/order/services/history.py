@@ -5,7 +5,7 @@ from .base import BaseService
 
 LIST_URL = "https://blinkit.com/account/orders"
 
-_STATUS_RE = re.compile(r"Arrived|Delivered|Cancelled", re.I)
+_STATUS_RE = re.compile(r"Arrived|Delivered|Cancelled|Active|Packing|Preparing|On the way|Out for delivery|Order placed", re.I)
 _TOTAL_RE = re.compile(r"₹[\d,]+")
 _DATE_RE = re.compile(r"\d{1,2} [A-Za-z]{3},? \d{1,2}:\d{2}\s*[ap]m", re.I)
 
