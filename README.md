@@ -157,9 +157,9 @@ If you prefer to run from source:
 | `get_addresses` | Get list of saved addresses |
 | `select_address` | Select a delivery address |
 | `proceed_to_pay` | Proceed to payment page |
-| `get_upi_ids` | List available UPI payment options |
-| `select_upi_id` | Select a specific UPI ID for payment |
-| `pay_now` | Click the final Pay Now button |
+| `select_payment_method` | Choose Cash on Delivery, or generate a UPI QR code |
+| `pay_now` | Place the order, only after you approve it in a dialog |
+| `logout` | Delete the saved session from this computer |
 | `get_order_history` | Fetch recent orders (date, total, status, and items) in an LLM-friendly format |
 
 ---
@@ -194,6 +194,17 @@ blinkit-mcp/
 │   └── cli.py             # CLI for testing independent of Claude
 └── README.md
 ```
+
+---
+
+## 🔒 Security hardening (this fork)
+
+- **Payments need your direct approval.** `pay_now` shows a native dialog (macOS `osascript`, Linux `zenity`) or an MCP elicitation prompt with the cart summary. The AI cannot approve it. If no prompt can be shown, the payment is refused. Opt out only with `BLINKIT_REQUIRE_CONFIRMATION=false`.
+- **Session file is private.** `~/.blinkit_mcp/cookies/auth.json` holds your Blinkit access token; it is now written with `0600` permissions inside `0700` folders. The new `logout` tool deletes it.
+- **No third-party location lookup by default.** Set `BLINKIT_LATITUDE` / `BLINKIT_LONGITUDE`, or opt in to an HTTPS IP lookup with `BLINKIT_IP_LOCATION=true`.
+- **Network mode binds to localhost.** With `SERVE_HTTPS=true` the unauthenticated SSE server listens on `127.0.0.1` (`BLINKIT_HOST`/`BLINKIT_PORT`). Other interfaces are refused unless `BLINKIT_ALLOW_REMOTE=true`.
+- **No `curl | sh`.** `start.sh` no longer downloads and runs the uv installer; install `uv` yourself.
+- **QR codes** are saved to `~/.blinkit_mcp/` with private permissions instead of the current directory.
 
 ---
 

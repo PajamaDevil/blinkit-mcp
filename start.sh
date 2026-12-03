@@ -14,10 +14,12 @@ cd "$(dirname "$0")"
 
 # detailed logging for debugging if it still fails
 if ! command -v uv >/dev/null 2>&1; then
-    echo "uv not found. Installing..."
-    curl -LsSf https://astral.sh/uv/install.sh | sh
-    # Re-add to PATH in case it wasn't there before (redundant but safe)
-    export PATH=$HOME/.local/bin:$HOME/.cargo/bin:$PATH
+    # Security: we no longer pipe a remote script into sh automatically.
+    echo "ERROR: uv is not installed. Install it yourself first, e.g.:"
+    echo "  brew install uv        (macOS)"
+    echo "  pipx install uv        (any OS)"
+    echo "See https://docs.astral.sh/uv/getting-started/installation/"
+    exit 1
 else
     echo "uv found at: $(command -v uv)"
 fi
@@ -34,6 +36,7 @@ uv sync --frozen
 INSTALL_MARKER="$HOME/.blinkit_mcp/.playwright_installing"
 INSTALL_DONE_MARKER="$HOME/.blinkit_mcp/.playwright_ready"
 mkdir -p "$HOME/.blinkit_mcp"
+chmod 700 "$HOME/.blinkit_mcp"
 rm -f "$INSTALL_DONE_MARKER"
 
 echo "Ensuring Playwright Firefox is installed (background)..."

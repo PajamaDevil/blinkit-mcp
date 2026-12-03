@@ -4,7 +4,7 @@
     "display_name": "Blinkit MCP",
     "version": "1.1.0",
     "description": "Automate grocery shopping on Blinkit directly from Claude Desktop. Search, cart, and UPI payments.",
-    "long_description": "Blinkit MCP allows you to order groceries and essentials directly from Claude.\n\n**Key Features:**\n• **Smart Search**: Find products and view details\n• **Cart Management**: Add items and manage your cart\n• **UPI Payment Automation**: Select saved UPI IDs and pay instantly\n• **Order History**: Review past orders and item details\n• **Secure Login**: Phone number & OTP authentication with local session persistence\n\n**Secure & Private** - Runs locally on your machine with Playwright.",
+    "long_description": "Blinkit MCP allows you to order groceries and essentials directly from Claude.\n\n**Key Features:**\n• **Smart Search**: Find products and view details\n• **Cart Management**: Add items and manage your cart\n• **Payments**: Cash on Delivery or UPI QR, always confirmed by you before an order is placed\n• **Order History**: Review past orders and item details\n• **Secure Login**: Phone number & OTP authentication with local session persistence\n\n**Secure & Private** - Runs locally on your machine with Playwright.",
     "author": {
         "name": "hereisswapnil",
         "email": "swapnilskumars@gmail.com",
@@ -40,6 +40,14 @@
     },
     "tools": [
         {
+            "name": "check_login",
+            "description": "Check whether the saved session is logged in"
+        },
+        {
+            "name": "set_location",
+            "description": "Set the delivery location"
+        },
+        {
             "name": "login",
             "description": "Login to Blinkit using phone number"
         },
@@ -56,6 +64,10 @@
             "description": "Add a product to cart by result index"
         },
         {
+            "name": "remove_from_cart",
+            "description": "Remove items from the cart"
+        },
+        {
             "name": "check_cart",
             "description": "View/Check cart status helpers"
         },
@@ -64,16 +76,28 @@
             "description": "Proceed to checkout and select address"
         },
         {
-            "name": "get_upi_ids",
-            "description": "Get available UPI payment options"
+            "name": "get_addresses",
+            "description": "List saved delivery addresses"
         },
         {
-            "name": "select_upi_id",
-            "description": "Select a specific UPI ID for payment"
+            "name": "select_address",
+            "description": "Select a delivery address"
+        },
+        {
+            "name": "proceed_to_pay",
+            "description": "Proceed to the payment page"
+        },
+        {
+            "name": "select_payment_method",
+            "description": "Choose Cash on Delivery or generate a UPI QR code"
         },
         {
             "name": "pay_now",
-            "description": "Click the final Pay Now button"
+            "description": "Place the order (requires the user's direct approval)"
+        },
+        {
+            "name": "logout",
+            "description": "Delete the saved session from this computer"
         },
         {
             "name": "get_order_history",

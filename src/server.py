@@ -1,7 +1,9 @@
-from mcp.server.fastmcp import FastMCP, Image
+from mcp.server.fastmcp import FastMCP, Image, Context
 from src.auth import BlinkitAuth
 from src.order.blinkit_order import BlinkitOrder
+from src.utils.confirm import confirm_with_human
 import io
+import sys
 import asyncio
 from contextlib import redirect_stdout
 from dotenv import load_dotenv
@@ -12,12 +14,28 @@ load_dotenv()
 # Initialize FastMCP
 SERVE_SSE = os.environ.get("SERVE_HTTPS", "").lower() == "true"
 
-print(SERVE_SSE)
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 if SERVE_SSE:
-    mcp = FastMCP("blinkit-mcp", host="0.0.0.0", port=8000)
+    # Security: the SSE server has no authentication, so anyone who can reach
+    # it can drive the logged-in Blinkit account. Bind to loopback by default
+    # and refuse other interfaces unless explicitly allowed.
+    _host = os.environ.get("BLINKIT_HOST", "127.0.0.1")
+    _port = int(os.environ.get("BLINKIT_PORT", "8000"))
+    if _host not in _LOOPBACK_HOSTS and os.environ.get(
+        "BLINKIT_ALLOW_REMOTE", ""
+    ).lower() != "true":
+        sys.exit(
+            f"Refusing to serve on {_host}: the SSE server has no authentication. "
+            "Set BLINKIT_ALLOW_REMOTE=true only if you understand the risk."
+        )
+    print(f"Serving SSE on {_host}:{_port}", file=sys.stderr)
+    mcp = FastMCP("blinkit-mcp", host=_host, port=_port)
 else:
+    # stdout is the JSON-RPC channel in stdio mode; never print to it here.
     mcp = FastMCP("blinkit-mcp")
+
+_DATA_DIR = os.path.expanduser("~/.blinkit_mcp")
 
 # Marker files for background Playwright install status
 _INSTALL_MARKER = os.path.expanduser("~/.blinkit_mcp/.playwright_installing")
@@ -58,6 +76,8 @@ class BlinkitContext:
         headless = os.environ.get("HEADLESS", "true").lower() == "true"
         self.auth = BlinkitAuth(headless=headless, session_path=session_path)
         self.order = None
+        # Last cart snapshot, shown to the human in the payment confirmation.
+        self.last_cart = None
 
     async def ensure_started(self):
         # If Playwright browser is being installed in the background, wait for it
@@ -207,6 +227,7 @@ async def check_cart() -> str:
     f = io.StringIO()
     with redirect_stdout(f):
         content = await ctx.order.get_cart_items()
+    ctx.last_cart = str(content)
 
     return f.getvalue() + "\nCart Details:\n" + str(content)
 
@@ -275,10 +296,15 @@ async def select_payment_method():
             b64_data = res.get("qr_base64")
             img_format = res.get("format", "png")
 
-            # Save the image locally and open it for the user
-            qr_path = os.path.abspath(f"payment_qr.{img_format}")
+            # Save the image in the private data folder (not the current
+            # working directory) and open it for the user.
+            if img_format not in ("png", "jpeg", "jpg", "gif", "webp"):
+                img_format = "png"
+            os.makedirs(_DATA_DIR, mode=0o700, exist_ok=True)
+            qr_path = os.path.join(_DATA_DIR, f"payment_qr.{img_format}")
             try:
-                with open(qr_path, "wb") as f_img:
+                fd = os.open(qr_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, "wb") as f_img:
                     f_img.write(base64.b64decode(b64_data))
 
                 # Automatically open the image
@@ -303,14 +329,51 @@ async def select_payment_method():
     return f.getvalue()
 
 
+def _payment_summary() -> str:
+    cart = ctx.last_cart or "(cart was not checked in this session; open Blinkit to review it)"
+    if len(cart) > 1500:
+        cart = cart[:1500] + "\n..."
+    return (
+        "An AI assistant is about to place a Blinkit order on your account.\n"
+        "If Cash on Delivery was selected, the order is placed immediately.\n\n"
+        + cart
+    )
+
+
 @mcp.tool()
-async def pay_now() -> str:
-    """Click the 'Pay Now' button to complete the transaction."""
+async def pay_now(mcp_ctx: Context) -> str:
+    """Click the 'Pay Now' button to complete the transaction. The user is asked
+    to approve the order directly (native dialog or client prompt) before the
+    click; the AI cannot approve it. Call check_cart first so the user sees the
+    items and total in that prompt."""
     await ctx.ensure_started()
+
+    approved, how = await confirm_with_human(_payment_summary(), mcp_ctx)
+    if not approved:
+        return (
+            f"Payment NOT placed: the user did not approve it ({how}). "
+            "Do not retry unless the user asks you to."
+        )
+
     f = io.StringIO()
     with redirect_stdout(f):
+        print(f"User approved the payment via {how}.")
         await ctx.order.click_pay_now()
     return f.getvalue()
+
+
+@mcp.tool()
+async def logout() -> str:
+    """Delete the saved Blinkit session from this computer and close the browser."""
+    removed = ctx.auth.delete_session()
+    try:
+        await ctx.auth.close()
+    except Exception:
+        pass
+    ctx.auth.page = None
+    ctx.order = None
+    ctx.last_cart = None
+    return "Saved session deleted." if removed else "No saved session was found."
 
 
 @mcp.tool()

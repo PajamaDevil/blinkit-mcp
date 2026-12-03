@@ -1,3 +1,4 @@
+import json
 import os
 from playwright.async_api import async_playwright
 
@@ -38,6 +39,7 @@ class BlinkitAuth:
 
         if os.path.exists(self.session_path):
             print(f"Loading session from {self.session_path}")
+            self._lock_down_session_file()
             self.context = await self.browser.new_context(
                 storage_state=self.session_path,
                 permissions=["geolocation"],
@@ -227,10 +229,44 @@ class BlinkitAuth:
 
     async def save_session(self):
         """Saves functionality cookies to file."""
-        # Ensure directory exists
-        os.makedirs(os.path.dirname(self.session_path), exist_ok=True)
-        await self.context.storage_state(path=self.session_path)
+        # The session file holds Blinkit's access token: keep it readable by
+        # the current user only (dir 0700, file 0600), and create it with
+        # those permissions so it is never briefly world-readable.
+        session_dir = os.path.dirname(self.session_path)
+        os.makedirs(session_dir, mode=0o700, exist_ok=True)
+        state = await self.context.storage_state()
+        old_umask = os.umask(0o077)
+        try:
+            tmp_path = self.session_path + ".tmp"
+            fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as fh:
+                json.dump(state, fh)
+            os.replace(tmp_path, self.session_path)
+        finally:
+            os.umask(old_umask)
+        self._lock_down_session_file()
         print(f"Session saved to {self.session_path}")
+
+    def _lock_down_session_file(self):
+        """Restrict an existing session file and its folders to the current user."""
+        try:
+            for d in {
+                os.path.dirname(self.session_path),
+                os.path.dirname(os.path.dirname(self.session_path)),
+            }:
+                if os.path.isdir(d):
+                    os.chmod(d, 0o700)
+            if os.path.exists(self.session_path):
+                os.chmod(self.session_path, 0o600)
+        except OSError as e:
+            print(f"Warning: could not restrict session file permissions: {e}")
+
+    def delete_session(self) -> bool:
+        """Deletes the saved session file. Returns True if a file was removed."""
+        if os.path.exists(self.session_path):
+            os.remove(self.session_path)
+            return True
+        return False
 
     async def close(self):
         """Closes the browser."""
